@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Broken Robot Audio Studio // Node.js DSP</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- HEADER -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="5" width="16" height="12" rx="2"></rect>
+            <path d="M9 17v3M15 17v3M9 10h.01M15 10h.01M9 14h6M12 2v3"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">BROKEN ROBOT <span>STUDIO</span></h1>
+          <p class="brand-sub">v4.0 // LOCAL NODE.JS DSP ENGINE (NO-AI)</p>
+        </div>
+      </div>
+      <div class="header-status">
+        <span class="status-dot"></span>
+        <span id="serverStatusText">SYSTEM: OPERATIONAL</span>
+      </div>
+    </header>
+
+    <!-- MAIN GRID -->
+    <main class="main-grid">
+      <!-- LEFT COLUMN: SOURCE + ARCHIVE -->
+      <section class="left-col">
+        <!-- AUDIO SOURCE CARD -->
+        <div class="panel">
+          <div class="panel-header-row">
+            <span class="section-label">AUDIO INPUT (ИСХОДНЫЙ ФАЙЛ)</span>
+            <button id="btnRecordMic" type="button" class="btn-mini" title="Записать фразу с микрофона">
+              ● REC MIC
+            </button>
+          </div>
+
+          <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="Загрузить аудиофайл">
+            <input id="fileInput" type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac,.webm" hidden>
+            <div class="drop-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>
+              </svg>
+            </div>
+            <div class="drop-title">ПЕРЕТАЩИТЕ АУДИОФАЙЛ СЮДА</div>
+            <div class="drop-sub">или нажмите для выбора<br>(WAV, MP3, OGG, M4A, FLAC)</div>
+          </div>
+
+          <!-- LOADED FILE INFO & LIVE PLAYER -->
+          <div id="sourceInfo" class="source-info hidden">
+            <div class="source-meta">
+              <div id="sourceFileName" class="source-name">—</div>
+              <div id="sourceFileDetails" class="source-details">—</div>
+            </div>
+            <span class="source-badge">READY</span>
+          </div>
+
+          <!-- LIVE PREVIEW CONTROLS -->
+          <div id="livePanel" class="live-panel disabled">
+            <div class="live-hint">
+              1. Нажмите <b>Слушать Live</b> → 2. Крутите ползунки и пресеты (звук меняется сразу) → 3. Сохраните удачный вариант в WAV.
+            </div>
+
+            <button id="btnLivePlay" type="button" class="btn-live" disabled>
+              ▶ СЛУШАТЬ LIVE (В РЕАЛЬНОМ ВРЕМЕНИ)
+            </button>
+
+            <div class="live-progress-wrap">
+              <div id="liveProgressBar" class="live-progress-bar" title="Нажмите для перемотки">
+                <div id="liveProgressFill" class="live-progress-fill"></div>
+              </div>
+              <div id="liveTimeLabel" class="live-time">0.0s / 0.0s</div>
+            </div>
+
+            <div class="live-row">
+              <div class="ab-switch" role="group" aria-label="Сравнение A/B">
+                <button id="btnModeWet" type="button" class="ab-btn active">ЭФФЕКТЫ (WET)</button>
+                <button id="btnModeDry" type="button" class="ab-btn">ОРИГИНАЛ (DRY)</button>
+              </div>
+              <label class="inline-check loop-check" title="Повторять фрагмент по кругу, пока вы настраиваете звук">
+                <input id="chkLoop" type="checkbox" checked>
+                <span>Loop</span>
+              </label>
+            </div>
+
+            <div class="wetdry-box">
+              <div class="slider-top">
+                <label class="slider-label" for="sliderWetDry">DRY / WET MIX (БАЛАНС ЭФФЕКТА)</label>
+                <span id="wetDryValue" class="slider-val">100% WET</span>
+              </div>
+              <input id="sliderWetDry" type="range" min="0" max="100" step="1" value="100" title="Двойной клик — сброс в 100% WET">
+              <div class="wetdry-scale">
+                <span>0% DRY</span>
+                <span>50% MIX</span>
+                <span>100% WET</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="process-controls">
+            <button id="btnProcess" type="button" class="btn-save-wav" disabled>
+              ↓ СОХРАНИТЬ В АРХИВ (RENDER WAV)
+            </button>
+          </div>
+
+          <div id="errorBox" class="error-box hidden"></div>
+        </div>
+
+        <!-- ARCHIVE & INTEL -->
+        <div class="panel archive-panel">
+          <div class="panel-header-row">
+            <span class="section-label">ARCHIVE &amp; INTEL (АРХИВ)</span>
+            <button id="btnClearHistory" type="button" class="btn-link hidden">ОЧИСТИТЬ</button>
+          </div>
+
+          <div id="historyList" class="history-list">
+            <div class="history-empty">Загрузите аудио и нажмите «Обработать» — результаты появятся здесь.</div>
+          </div>
+
+          <div class="intel-box">
+            <div class="intel-header">
+              <span>SYSTEM INTELLIGENCE v4.0</span>
+              <span class="intel-dots">
+                <span class="dot-red"></span>
+                <span class="dot-dim"></span>
+              </span>
+            </div>
+            <div class="intel-body">
+              <span class="intel-prefix">SYS_DATA_&gt;</span>
+              <p id="intelText" class="intel-text"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: VISUALIZER + PRESETS + MODULES -->
+      <section class="right-col">
+        <!-- PEAK/RMS METER & VISUALIZER -->
+        <div class="visualizer-row">
+          <div class="meter-card" title="Индикатор выходного уровня (RMS и Peak в dBFS)">
+            <div class="meter-bars">
+              <div class="meter-col">
+                <div class="meter-track">
+                  <div id="meterRmsFill" class="meter-fill"></div>
+                </div>
+                <span class="meter-cap">RMS</span>
+              </div>
+              <div class="meter-col">
+                <div class="meter-track">
+                  <div id="meterPeakFill" class="meter-fill"></div>
+                  <div id="meterPeakHold" class="meter-hold"></div>
+                </div>
+                <span class="meter-cap">PK</span>
+              </div>
+            </div>
+            <div class="meter-readout">
+              <div id="meterPeakDb" class="meter-db">-∞ dB</div>
+              <div id="meterRmsDb" class="meter-sub">RMS -∞</div>
+              <div id="meterClipLed" class="meter-clip">CLIP</div>
+            </div>
+          </div>
+          <div class="visualizer-wrap">
+            <canvas id="visualizerCanvas" width="840" height="110"></canvas>
+            <div id="visualizerLabel" class="visualizer-label">IDLE // WAITING FOR SIGNAL</div>
+          </div>
+        </div>
+
+        <!-- PRESETS BAR -->
+        <div class="presets-bar">
+          <div id="presetsContainer" class="presets-list"></div>
+          <div class="presets-actions">
+            <button id="btnSavePreset" type="button" class="preset-btn preset-save" title="Сохранить текущие настройки в папку presets/">
+              + СОХРАНИТЬ В PRESETS/
+            </button>
+            <button id="btnExportPreset" type="button" class="preset-btn preset-io" title="Скачать текущие настройки как .json файл для CLI">
+              ↓ ЭКСПОРТ JSON
+            </button>
+            <button id="btnImportPreset" type="button" class="preset-btn preset-io" title="Загрузить пресет из .json файла">
+              ↑ ИМПОРТ JSON
+            </button>
+            <input id="presetFileInput" type="file" accept=".json,application/json" hidden>
+          </div>
+        </div>
+
+        <!-- MODULES GRID -->
+        <div class="modules-grid">
+          <!-- VOICE TRANSFORM MODULE (FFMPEG RUBBERBAND) -->
+          <div id="cardTransform" class="module-card span-2 active">
+            <div class="module-header">
+              <h3 class="collapsible-title" data-collapse-target="cardTransform" title="Нажмите, чтобы свернуть/развернуть панель">
+                <span class="led"></span>
+                <span>VOICE TRANSFORM (FFMPEG RUBBERBAND)</span>
+                <span class="collapse-chevron" aria-hidden="true"></span>
+              </h3>
+              <button id="toggleTransform" type="button" class="bypass-btn active">ACTIVE</button>
+            </div>
+            <div class="module-body">
+              <div id="vtPresetsRow" class="vt-presets-row"></div>
+              <div class="vt-sliders-grid" id="slidersTransform"></div>
+              <div class="sub-toggle-row vt-footer-row">
+                <label class="switch-pill">
+                  <input id="chkPodcastClean" type="checkbox">
+                  <span>PODCAST CLEAN (80Hz + ШУМОДАВ + ДЕ-ЭССЕР + КОМПРЕССИЯ)</span>
+                </label>
+                <span id="vtAutoNote" class="vt-auto-note">Обновляется автоматически после отпускания ползунка</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- VOCODER MODULE (14-BAND ANALOG VOCODER — COLLAPSED & BYPASSED BY DEFAULT) -->
+          <div id="cardVocoder" class="module-card span-2 collapsed">
+            <div class="module-header">
+              <h3 class="collapsible-title" data-collapse-target="cardVocoder" title="Нажмите, чтобы свернуть/развернуть панель">
+                <span class="led"></span>
+                <span>VOCODER (ВОКОДЕР 14 ПОЛОС)</span>
+                <span class="collapse-chevron" aria-hidden="true"></span>
+              </h3>
+              <button id="toggleVocoder" type="button" class="bypass-btn">BYPASS</button>
+            </div>
+            <div class="module-body">
+              <div class="vocoder-grid">
+                <div class="vocoder-wave-col">
+                  <span class="field-label">CARRIER WAVE (СИНТЕЗАТОР)</span>
+                  <div id="vocoderWaves" class="shape-grid"></div>
+                </div>
+                <div id="slidersVocoder" class="vocoder-sliders-grid"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CHARACTER MODULE -->
+          <div id="cardCharacter" class="module-card active">
+            <div class="module-header">
+              <h3><span class="led"></span>CHARACTER (GHOST MODS)</h3>
+              <button id="toggleCharacter" type="button" class="bypass-btn active">ACTIVE</button>
+            </div>
+            <div class="sliders-stack" id="slidersCharacter"></div>
+          </div>
+
+          <!-- DSP MODULE -->
+          <div id="cardDsp" class="module-card active">
+            <div class="module-header">
+              <h3><span class="led"></span>DSP MODULE (ОБРАБОТКА)</h3>
+              <button id="toggleDsp" type="button" class="bypass-btn active">ACTIVE</button>
+            </div>
+            <div class="sliders-stack" id="slidersDsp"></div>
+          </div>
+
+          <!-- LFO ENGINE -->
+          <div id="cardLfo" class="module-card span-2">
+            <div class="module-header">
+              <h3 class="collapsible-title" data-collapse-target="cardLfo" title="Нажмите, чтобы свернуть/развернуть панель">
+                <span class="led"></span>
+                <span>LFO ENGINE (MODULATOR)</span>
+                <span class="collapse-chevron" aria-hidden="true"></span>
+              </h3>
+              <button id="toggleLfo" type="button" class="bypass-btn">BYPASS</button>
+            </div>
+            <div class="module-body">
+              <div id="lfoBody" class="lfo-grid disabled">
+                <div class="lfo-left">
+                  <div class="field-group">
+                    <span class="field-label">SHAPE (ФОРМА ВОЛНЫ)</span>
+                    <div id="lfoShapes" class="shape-grid"></div>
+                  </div>
+                  <div id="slidersLfo" class="sliders-stack"></div>
+                </div>
+                <div class="lfo-right">
+                  <span class="field-label">MODULATION TARGETS (ЦЕЛИ)</span>
+                  <div id="lfoTargets" class="targets-grid"></div>
+                  <div class="lfo-monitor">
+                    <div id="lfoMonitorFill" class="lfo-monitor-fill"></div>
+                    <span>SIGNAL MONITORING</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ATMOSPHERE MODULE -->
+          <div id="cardAtmosphere" class="module-card span-2 active">
+            <div class="module-header">
+              <h3 class="collapsible-title" data-collapse-target="cardAtmosphere" title="Нажмите, чтобы свернуть/развернуть панель">
+                <span class="led"></span>
+                <span>ATMOSPHERE (ОКРУЖЕНИЕ)</span>
+                <span class="collapse-chevron" aria-hidden="true"></span>
+              </h3>
+              <button id="toggleAtmosphere" type="button" class="bypass-btn active">ACTIVE</button>
+            </div>
+            <div class="module-body">
+              <div class="atmos-grid" id="slidersAtmosphere"></div>
+              <div class="sub-toggle-row atmos-toggles">
+                <label class="switch-pill">
+                  <input id="chkSquelch" type="checkbox">
+                  <span>RADIO SQUELCH (ЩЕЛЧОК РАЦИИ В НАЧАЛЕ/КОНЦЕ)</span>
+                </label>
+                <label class="switch-pill" title="Фоновые шумы (радиошум, ветер, гул, Гейгер) звучат только пока робот говорит — тишина в паузах">
+                  <input id="chkVoiceGate" type="checkbox">
+                  <span>VOICE-GATED (ШУМ ТОЛЬКО ВО ВРЕМЯ РЕЧИ)</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

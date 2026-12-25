@@ -1,0 +1,15 @@
+{
+  "name": "ns-broken-robot-studio",
+  "version": "4.2.0",
+  "description": "Локальная Node.js студия обработки голоса и эффектов робота (Web UI + CLI)",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "cli": "node cli.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>NS-Broken-Robot CLI Worker</title>
+</head>
+<body>
+  <pre id="log">CLI Worker starting...</pre>
+  <script type="module">
+    import { decodeAudioArrayBuffer, processAudioBuffer } from '/js/audioProcessor.js';
+
+    const logEl = document.getElementById('log');
+    const log = (msg) => { logEl.textContent += '\n' + msg; };
+
+    async function runLoop() {
+      while (true) {
+        const res = await fetch('/cli/next-job', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`next-job HTTP ${res.status}`);
+        const job = await res.json();
+
+        if (job.done) {
+          log('ALL_DONE');
+          await fetch('/cli/worker-bye', { method: 'POST' }).catch(() => {});
+          return;
+        }
+
+        try {
+          log(`Processing job #${job.jobId}: ${job.name}`);
+          const fxResp = await fetch(job.fxUrl, { cache: 'no-store' });
+          if (!fxResp.ok) throw new Error(`fx download HTTP ${fxResp.status}`);
+          const fxBuf = await decodeAudioArrayBuffer(await fxResp.arrayBuffer());
+
+          let origBuf = fxBuf;
+          if (job.origUrl && job.origUrl !== job.fxUrl) {
+            const origResp = await fetch(job.origUrl, { cache: 'no-store' });
+            if (origResp.ok) {
+              origBuf = await decodeAudioArrayBuffer(await origResp.arrayBuffer());
+            }
+          }
+
+          const rendered = await processAudioBuffer(
+            fxBuf,
+            job.preset.audio,
+            job.preset.atmosphere,
+            job.preset.switches,
+            origBuf,
+            job.preset.voiceTransform,
+            job.preset.vocoder
+          );
+
+          const postRes = await fetch(`/cli/result/${job.jobId}`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'audio/wav',
+              'X-Duration': String(rendered.duration || 0)
+            },
+            body: rendered.blob
+          });
+          if (!postRes.ok) throw new Error(`upload result HTTP ${postRes.status}`);
+          log(`Done job #${job.jobId}`);
+        } catch (err) {
+          log(`Error job #${job.jobId}: ${err.message}`);
+          await fetch(`/cli/error/${job.jobId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ error: err?.message || String(err) })
+          }).catch(() => {});
+        }
+      }
+    }
+
+    runLoop().catch(async (err) => {
+      log(`FATAL: ${err.message}`);
+      await fetch('/cli/fatal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ error: err?.message || String(err) })
+      }).catch(() => {});
+    });
+  </script>
+</body>
+</html>
