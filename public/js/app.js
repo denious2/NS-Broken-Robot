@@ -944,6 +944,7 @@ async function toggleMicRecording() {
   }
 
   try {
+    stopAllPlayback();
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     recordedChunks = [];
     mediaRecorder = new MediaRecorder(stream);
@@ -956,7 +957,7 @@ async function toggleMicRecording() {
       stream.getTracks().forEach((t) => t.stop());
       state.isRecording = false;
       el.btnRecordMic.classList.remove('recording');
-      el.btnRecordMic.textContent = '● REC MIC';
+      el.btnRecordMic.textContent = '● REC MIC [R]';
 
       const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
       const stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, '-');
@@ -966,7 +967,7 @@ async function toggleMicRecording() {
     mediaRecorder.start();
     state.isRecording = true;
     el.btnRecordMic.classList.add('recording');
-    el.btnRecordMic.textContent = '■ STOP REC';
+    el.btnRecordMic.textContent = '■ STOP REC [R]';
   } catch (err) {
     showError(`Доступ к микрофону отклонён: ${err.message}`);
   }
@@ -1469,9 +1470,25 @@ function wireEvents() {
   });
 
   window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    const active = document.activeElement;
+    const tag = active?.tagName;
+    const isTextInput =
+      tag === 'TEXTAREA' ||
+      (tag === 'INPUT' && !['range', 'checkbox', 'radio', 'file'].includes(active.type));
+
+    if (isTextInput) return;
+
+    // R (EN/RU) или F9 (как в Ableton) — Старт / Стоп записи с микрофона
+    if ((e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey) || e.code === 'F9') {
+      e.preventDefault();
+      toggleMicRecording();
+      return;
+    }
+
+    // Space — Старт / Стоп Live Preview
     if (e.code === 'Space' && state.sourceBuffer) {
-      const tag = document.activeElement?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
+      if (tag === 'BUTTON') return;
       e.preventDefault();
       toggleLivePlayback();
     }
