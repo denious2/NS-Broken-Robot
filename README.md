@@ -5,9 +5,47 @@
 Локальная студия и CLI-утилита на **Node.js + Web Audio API + FFmpeg Rubberband** для трансформации голоса и создания механических/роботизированных эффектов без обращения к ИИ-моделям.  
 Позволяет загружать готовые голосовые записи или записывать свой голос с микрофона, а затем подбирать тембр и эффекты в реальном времени (Live Preview + A/B Dry/Wet), сохранять пресеты в `.json` и пакетно обрабатывать отдельные файлы или целые папки из командной строки.
 
+## Установка
+
+Проект **не требует `npm install`** — внешних Node.js-зависимостей нет.
+
+### Требования
+1. **Node.js 18+** (рекомендуется v20+): [nodejs.org](https://nodejs.org/)
+2. **FFmpeg с фильтром `rubberband`** *(рекомендуется — нужен для модуля `Voice Transform`, `Podcast Clean`, `--lufs` мастеринга и экспорта в MP3/OGG/FLAC; без FFmpeg веб-студия всё равно запускается со всеми Web Audio эффектами)*.
+3. **Google Chrome или Microsoft Edge** *(требуется только для пакетного CLI-рендера через `cli.js`; на Windows Edge уже установлен по умолчанию)*.
+
+### Шаг 1. Клонируйте репозиторий
+```powershell
+git clone https://github.com/denious2/NS-Broken-Robot.git
+cd NS-Broken-Robot
+```
+
+### Шаг 2. Установите FFmpeg (если ещё не установлен)
+- **Windows (WinGet — полная сборка с `rubberband`):**
+  ```powershell
+  winget install Gyan.FFmpeg
+  ```
+- **macOS (Homebrew):**
+  ```bash
+  brew install ffmpeg
+  ```
+- **Linux (Ubuntu / Debian):**
+  ```bash
+  sudo apt update && sudo apt install ffmpeg
+  ```
+
+После установки перезапустите терминал и проверьте наличие `node` и фильтра `rubberband`:
+
+```powershell
+node -v
+ffmpeg -hide_banner -filters | findstr rubberband
+```
+
+*(На macOS/Linux вместо `findstr` используйте `grep rubberband`.)*
+
 ## Запуск
 
-Быстрый запуск на порту `3050` (с автооткрытием браузера):
+Быстрый запуск на Windows на порту `3050` (с автооткрытием браузера):
 
 ```powershell
 .\start.bat
@@ -18,7 +56,6 @@
 Ручной запуск (по умолчанию пробует порт `3000`; если занят — автоматически выберет ближайший свободный):
 
 ```powershell
-cd D:\Antigravity\NS-tools\Broken-Robot
 node server.js
 ```
 
